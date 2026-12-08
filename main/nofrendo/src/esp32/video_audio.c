@@ -39,6 +39,7 @@
 #include "esp_attr.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "hal/lcd_types.h"
 #include "mipi_gfx.h"
 #include "sdkconfig.h"
@@ -47,6 +48,7 @@
 
 #define AUDIO_SAMPLERATE    22050
 #define AUDIO_BUFFER_LENGTH 64
+#define AUDIO_GAIN          2
 #define BITS_PER_SAMPLE     16
 // Always bits_per_sample / 8
 #define BYTES_PER_SAMPLE    2
@@ -60,22 +62,51 @@ static const char* TAG = "video_audio";
 static int xWidth;
 static int yHight;
 
-TimerHandle_t timer;
+static esp_timer_handle_t timer;
+static void (*timer_func)(void);
+
+static void timer_callback(void* arg) {
+    timer_func();
+}
+
+void osd_settimerfreq(int frequency) {
+    if (timer != NULL) {
+        esp_timer_restart(timer, 1000000 / frequency);
+    }
+}
 
 i2s_chan_handle_t i2s_handle;
 
 // Seemingly, this will be called only once. Should call func with a freq of frequency,
 int osd_installtimer(int frequency, void* func, int funcsize, void* counter, int countersize) {
     ESP_LOGI(TAG, "Timer install, freq=%d\n", frequency);
-    timer = xTimerCreate("nes", configTICK_RATE_HZ / frequency, pdTRUE, NULL, func);
-    xTimerStart(timer, 0);
+    // An esp_timer, not a FreeRTOS timer: at a 100 Hz tick rate a FreeRTOS
+    // timer can only run at 100, 50, 33... Hz, not at the NES's 60 Hz.
+    timer_func    = (void (*)(void))func;
+    esp_err_t res = ESP_OK;
+    if (timer == NULL) {
+        // The app starts the emulator again for each game: make the timer once
+        const esp_timer_create_args_t args = {
+            .callback = timer_callback,
+            .name     = "nes",
+        };
+        res = esp_timer_create(&args, &timer);
+    } else {
+        esp_timer_stop(timer);
+    }
+    if (res == ESP_OK) {
+        res = esp_timer_start_periodic(timer, 1000000 / frequency);
+    }
+    if (res != ESP_OK) {
+        ESP_LOGE(TAG, "Starting the frame timer failed: %s", esp_err_to_name(res));
+        return -1;
+    }
     return 0;
 }
 
 /*
 ** Audio
 */
-static int samplesPerPlayback                           = -1;
 static void (*audio_callback)(void* buffer, int length) = NULL;
 #if CONFIG_SOUND_ENABLED
 QueueHandle_t queue;
@@ -99,12 +130,17 @@ static void do_audio_frame() {
         return;
     }
     int16_t*                  bufS             = (int16_t*)audio_buffer;
-    int                       samplesRemaining = samplesPerPlayback;
-    static uint16_t           swapped;
+    static int                sampleRemainder  = 0;
     static uint32_t           stereo_sample;
     static uint8_t            i2s_stereo_out[AUDIO_BUFFER_LENGTH * 2 * 2];  // 16-bit stereo data
     static size_t             written = -1;
     static union MonoToStereo stereo;
+
+    // AUDIO_SAMPLERATE is not a multiple of the frame rate (22050 / 60 = 367.5):
+    // carry the remainder, so that each second has exactly AUDIO_SAMPLERATE samples.
+    sampleRemainder      += AUDIO_SAMPLERATE;
+    int samplesRemaining  = sampleRemainder / NES_REFRESH_RATE;
+    sampleRemainder      -= samplesRemaining * NES_REFRESH_RATE;
 
     while (samplesRemaining) {
         int size = AUDIO_BUFFER_LENGTH > samplesRemaining ? samplesRemaining : AUDIO_BUFFER_LENGTH;
@@ -118,13 +154,16 @@ static void do_audio_frame() {
         //     bufU[i]                 = unsignedSample;
         // }
         for (size_t i = 0; i < size; i++) {
-            // Convert the union to use int16_t to match the data type
-            // Convert sample to unsigned as well
-            swapped = (uint16_t)bufS[i] + 0x8000;
-
-            // Build the stereo sample
-            stereo.l      = swapped;
-            stereo.r      = swapped;
+            // The APU gives signed 16-bit samples, as I2S wants them, but
+            // its mix stays far below full scale: amplify and clip
+            int32_t sample = bufS[i] * AUDIO_GAIN;
+            if (sample > INT16_MAX) {
+                sample = INT16_MAX;
+            } else if (sample < INT16_MIN) {
+                sample = INT16_MIN;
+            }
+            stereo.l      = (int16_t)sample;
+            stereo.r      = (int16_t)sample;
             stereo_sample = stereo.val;
 
             ((uint32_t*)(i2s_stereo_out))[i] = stereo_sample;
@@ -169,7 +208,6 @@ static int osd_init_sound(void) {
     i2s_channel_enable(i2s_handle);
 
     audio_buffer       = malloc(BYTES_PER_SAMPLE * 2 * AUDIO_BUFFER_LENGTH);
-    samplesPerPlayback = AUDIO_SAMPLERATE / NES_REFRESH_RATE;
     printf("Finished initializing sound\n");
 
 #endif

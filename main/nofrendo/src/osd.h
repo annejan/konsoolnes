@@ -74,7 +74,9 @@ extern int  osd_init(void);
 extern void osd_shutdown(void);
 extern int  osd_main(int argc, char* argv[]);
 
-extern int osd_installtimer(int frequency, void* func, int funcsize, void* counter, int countersize);
+/* Change the frequency of the timer from osd_installtimer() */
+extern void osd_settimerfreq(int frequency);
+extern int  osd_installtimer(int frequency, void* func, int funcsize, void* counter, int countersize);
 
 /* filename manipulation */
 extern void  osd_fullname(char* fullname, const char* shortname);

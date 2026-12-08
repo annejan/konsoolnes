@@ -89,6 +89,7 @@ idf_component_register(
         "nofrendo/src/mappers/mapvrc.c"
 	PRIV_REQUIRES
 		badge-bsp
+		esp_timer
 		esp_driver_jpeg
 		esp_lcd
 		fatfs
