@@ -17,6 +17,7 @@
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 #include "hal/lcd_types.h"
+#include "gamepad.h"
 #include "help.h"
 #include "icons.h"
 #include "kbdcontroller.h"
@@ -65,6 +66,9 @@ int app_main(void) {
 
     // Fetch the input event queue
     ESP_ERROR_CHECK(bsp_input_get_queue(&input_event_queue));
+
+    // USB gamepads and keyboards, in the menus and in the game
+    gamepad_start();
 
     // Display welcome message
     pax_buf_t* pax_buf = display_get_pax_buffer();

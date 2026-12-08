@@ -44,6 +44,7 @@ idf_component_register(
         "nofrendo/src/esp32/video_audio.c"
         "nofrendo/src/esp32/kbdcontroller.c"
         "nofrendo/src/esp32/settings.c"
+        "nofrendo/src/esp32/gamepad.c"
 
         "nofrendo/src/cpu/dis6502.c"
         "nofrendo/src/cpu/nes6502.c"
@@ -91,6 +92,7 @@ idf_component_register(
 	PRIV_REQUIRES
 		badge-bsp
 		esp_timer
+		badge_hid
 		esp_driver_jpeg
 		esp_lcd
 		fatfs

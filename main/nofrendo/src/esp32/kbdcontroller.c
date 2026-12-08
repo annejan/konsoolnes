@@ -14,6 +14,7 @@
 // limitations under the License.
 
 #include "kbdcontroller.h"
+#include "gamepad.h"
 #include "settings.h"
 #include "bsp/device.h"
 #include "bsp/input.h"
@@ -334,7 +335,22 @@ int kbdReadInput() {
                 break;
         }
     }
-    return kbToControllerState(keys_pressed);
+    int b2b1 = kbToControllerState(keys_pressed);
+
+    // A USB gamepad works next to the keyboard: both are active low
+    gamepad_buttons_t pad;
+    if (gamepad_read(&pad)) {
+        if (pad.up) b2b1 &= ~PSX_UP;
+        if (pad.down) b2b1 &= ~PSX_DOWN;
+        if (pad.left) b2b1 &= ~PSX_LEFT;
+        if (pad.right) b2b1 &= ~PSX_RIGHT;
+        if (pad.a) b2b1 &= ~A_BUTTON;
+        if (pad.b) b2b1 &= ~B_BUTTON;
+        if (pad.select) b2b1 &= ~PSX_SELECT;
+        if (pad.start) b2b1 &= ~PSX_START;
+        if (pad.menu_pressed) showMenu = !showMenu;
+    }
+    return b2b1;
 }
 
 void kbdControllerInit() {
