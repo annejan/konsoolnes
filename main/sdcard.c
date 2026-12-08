@@ -29,30 +29,43 @@ esp_err_t registerSdCard() {
 }
 
 char* osd_getromdata() {
-    char* romdata;
-
     // Open the file
     printf("Reading rom from %s\n", selectedRomFilename);
-    FILE* rom      = fopen(selectedRomFilename, "r");
-    long  fileSize = -1;
+    FILE* rom = fopen(selectedRomFilename, "rb");
     if (!rom) {
         printf("Could not read %s\n", selectedRomFilename);
         return NULL;
     }
 
     // First figure out how large the file is
-    fseek(rom, 0L, SEEK_END);
-    fileSize = ftell(rom);
+    long fileSize = -1;
+    if (fseek(rom, 0L, SEEK_END) == 0) {
+        fileSize = ftell(rom);
+    }
     rewind(rom);
+    if (fileSize < 16) {  // not even an iNES header
+        ESP_LOGE(TAG, "%s is not a ROM (size %ld)", selectedRomFilename, fileSize);
+        fclose(rom);
+        return NULL;
+    }
 
     // Allocate RAM for the ROM data
-    romdata = (char*)malloc(fileSize);
-
-    // Copy the file contents into EEPROM memory
     // Since the P4 has much more memory, we are not going to bother and just read to RAM
-    fread(romdata, 1, fileSize, rom);
+    char* romdata = (char*)malloc(fileSize);
+    if (romdata == NULL) {
+        ESP_LOGE(TAG, "No memory for a ROM of %ld bytes", fileSize);
+        fclose(rom);
+        return NULL;
+    }
+
+    size_t read = fread(romdata, 1, fileSize, rom);
     fclose(rom);
+    if (read != (size_t)fileSize) {
+        ESP_LOGE(TAG, "Read %zu of %ld bytes of %s", read, fileSize, selectedRomFilename);
+        free(romdata);
+        return NULL;
+    }
     ESP_LOGI(TAG, "Initialized. ROM@%p size: %ld kb", romdata, fileSize / 1024);
 
-    return (char*)romdata;
+    return romdata;
 }
