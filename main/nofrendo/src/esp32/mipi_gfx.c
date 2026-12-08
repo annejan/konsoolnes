@@ -21,8 +21,10 @@
 #include "bsp/display.h"
 #include "common/display.h"
 #include "driver/ppa.h"
+#include "esp_cache.h"
 #include "esp_err.h"
 #include "esp_heap_caps.h"
+#include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_types.h"
 #include "freertos/FreeRTOS.h"
@@ -33,8 +35,11 @@
 
 static const char* const TAG = "mipi_gfx";
 
-// Mipi DSI display framebuffer
+// Mipi DSI display framebuffer: the PPA draws straight into the panel's own
+// framebuffers. mipi_fb is the one not on screen.
 uint16_t*                        mipi_fb;
+static uint16_t*                 panel_fbs[2];
+static int                       back_fb = 0;
 uint16_t*                        prescale_fb;
 static esp_lcd_panel_handle_t    display_lcd_panel;
 static esp_lcd_panel_io_handle_t display_lcd_panel_io;
@@ -72,6 +77,16 @@ uint16_t scaleY[240];
 
 static int lastShowMenu = 0;
 
+// Show the framebuffer the PPA just drew, and draw the next frame into the other one.
+// The DPI driver sees that the buffer is one of its own and swaps instead of copying.
+void mipi_present(void) {
+    esp_lcd_panel_draw_bitmap(display_lcd_panel, 0, 0, display_h_res, display_v_res, mipi_fb);
+    if (panel_fbs[1] != panel_fbs[0]) {
+        back_fb ^= 1;
+        mipi_fb  = panel_fbs[back_fb];
+    }
+}
+
 void mipi_blit(const uint16_t* data, const int pic_w, const int pic_h, const int xs, const int ys, const int width,
                const int height) {
     // Black background
@@ -84,8 +99,9 @@ void mipi_blit(const uint16_t* data, const int pic_w, const int pic_h, const int
     active_config.out.block_offset_x = xs;
     active_config.out.block_offset_y = ys;
     // active_config.out.block_offset_y = (800 - (NES_VISIBLE_WIDTH * 2 * 1.333)) / 2; // TODO: Proper constants
+    active_config.out.buffer         = mipi_fb;
     ESP_ERROR_CHECK(ppa_do_scale_rotate_mirror(ppa_srm_handle, &active_config));
-    esp_lcd_panel_draw_bitmap(display_lcd_panel, 0, 0, display_h_res, display_v_res, mipi_fb);
+    mipi_present();
 }
 
 /**
@@ -196,7 +212,23 @@ static esp_err_t mipi_init_ppa(const size_t bf_h, const size_t bf_v) {
 }
 
 void mipi_cls() {
-    memset(mipi_fb, 0, display_h_res * display_v_res * sizeof(uint16_t));
+    // Clear both framebuffers: the game only draws the middle of the panel
+    size_t size = display_h_res * display_v_res * sizeof(uint16_t);
+    for (int i = 0; i < 2; i++) {
+        memset(panel_fbs[i], 0, size);
+        // Write the zeroes to PSRAM now. Dirty cache lines written back later
+        // would overwrite what the PPA (DMA) puts there.
+        esp_cache_msync(panel_fbs[i], size, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    }
+}
+
+void mipi_copy_screen(void* dest) {
+    // The frame on screen is the one mipi_present() showed last
+    uint16_t* front = panel_fbs[(panel_fbs[1] != panel_fbs[0]) ? back_fb ^ 1 : 0];
+    size_t    size  = display_h_res * display_v_res * sizeof(uint16_t);
+    // The PPA wrote it with DMA: drop stale cache lines before reading it
+    esp_cache_msync(front, size, ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    memcpy(dest, front, size);
 }
 
 void mipi_init() {
@@ -218,11 +250,23 @@ void mipi_init() {
     size_t buffer_size = display_h_res * display_v_res * sizeof(uint16_t);
 
     prescale_fb = (uint16_t*)heap_caps_malloc(320 * 240 * sizeof(uint16_t), MALLOC_CAP_DMA | MALLOC_CAP_SPIRAM);
-    mipi_fb     = (uint16_t*)display_get_raw_buffer();
 
-    for (int i = 0; i < buffer_size / sizeof(uint16_t); i++) {
-        mipi_fb[i] = 0x0000;  // Black color
+    // The panel's framebuffers (bsp_configuration_t asks for two). Not
+    // bsp_display_get_framebuffer_n(): badge-bsp 2.0.3 passes its index as
+    // the number of buffers to esp_lcd_dpi_panel_get_frame_buffer().
+    void* fb0 = NULL;
+    void* fb1 = NULL;
+    if (esp_lcd_dpi_panel_get_frame_buffer(display_lcd_panel, 2, &fb0, &fb1) != ESP_OK || fb1 == NULL) {
+        ESP_ERROR_CHECK(esp_lcd_dpi_panel_get_frame_buffer(display_lcd_panel, 1, &fb0));
+        fb1 = fb0;
     }
+    panel_fbs[0] = (uint16_t*)fb0;
+    panel_fbs[1] = (uint16_t*)fb1;
+    back_fb      = (panel_fbs[1] != panel_fbs[0]) ? 1 : 0;
+    mipi_fb      = panel_fbs[back_fb];
+    mipi_cls();
+    ESP_LOGI(TAG, "Drawing into %s panel framebuffer(s), %zu bytes each", panel_fbs[1] != panel_fbs[0] ? "two" : "one",
+             buffer_size);
 
     // Register the PPA client
     ESP_ERROR_CHECK(mipi_init_ppa(display_h_res, display_v_res));

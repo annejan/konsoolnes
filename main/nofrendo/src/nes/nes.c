@@ -49,6 +49,7 @@
 #include "pax_text.h"
 #include "pax_types.h"
 #include "common/display.h"
+#include "mipi_gfx.h"
 #include "common/theme.h"
 #include "esp_timer.h"
 #include "settings.h"
@@ -384,6 +385,9 @@ static void system_video(bool draw_menu) {
         if (!was_paused) {
             was_paused = true;
             bsp_audio_set_volume(0);
+            // The game draws into the panel's framebuffers, not into the pax buffer:
+            // put the paused frame under the pause screen
+            mipi_copy_screen(display_get_raw_buffer());
             show_pause();
             prev_timer_value = curr_timer_value;
             shown_pal        = nes_ispal();
@@ -399,6 +403,8 @@ static void system_video(bool draw_menu) {
         if (was_paused) {
             was_paused = false;
             bsp_audio_set_volume(getVolume());
+            // Remove the pause screen from the black borders the game does not draw
+            mipi_cls();
         }
 
         /* overlay our GUI on top of it */

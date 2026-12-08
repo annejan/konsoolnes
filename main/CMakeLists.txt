@@ -93,6 +93,7 @@ idf_component_register(
 		badge-bsp
 		esp_timer
 		badge_hid
+		esp_mm
 		esp_driver_jpeg
 		esp_lcd
 		fatfs

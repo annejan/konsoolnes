@@ -38,6 +38,12 @@ void mipi_blit(const uint16_t* data, const int pic_w, const int pic_h, const int
 
 void mipi_cls(void);
 
+// Show the frame the PPA drew, and swap the framebuffers
+void mipi_present(void);
+
+// Copy the frame on screen to dest (display_h_res * display_v_res RGB565 pixels)
+void mipi_copy_screen(void* dest);
+
 void                                mipi_init();
 extern bool                         mipi_initialized;
 extern uint16_t*                    mipi_fb;
