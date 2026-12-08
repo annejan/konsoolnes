@@ -108,3 +108,6 @@ idf_component_register(
 		"nofrendo/src/cpu"
 		"common"
 )
+# nofrendo defines its own bool type, which C23 (the default of the
+# ESP-IDF 6 compiler) no longer allows: build the C sources as C17.
+target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:C>:-std=gnu17>)

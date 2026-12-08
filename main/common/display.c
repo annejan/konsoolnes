@@ -22,8 +22,8 @@
 
 static size_t                       display_h_res        = 0;
 static size_t                       display_v_res        = 0;
-static lcd_color_rgb_pixel_format_t display_color_format = LCD_COLOR_PIXEL_FORMAT_RGB565;
-static lcd_rgb_data_endian_t        display_data_endian  = LCD_RGB_DATA_ENDIAN_LITTLE;
+static bsp_display_color_format_t   display_color_format = BSP_DISPLAY_COLOR_FORMAT_16_565RGB;
+static bsp_display_endianness_t     display_data_endian  = BSP_DISPLAY_ENDIAN_LITTLE;
 static pax_buf_t                    pax_fb               = {0};
 static uint8_t*                     raw_fb               = NULL;
 
@@ -36,11 +36,11 @@ esp_err_t display_init(void) {
     size_t raw_fb_size = 0;
 
     switch (display_color_format) {
-        case LCD_COLOR_PIXEL_FORMAT_RGB565:
+        case BSP_DISPLAY_COLOR_FORMAT_16_565RGB:
             format      = PAX_BUF_16_565RGB;
             raw_fb_size = display_h_res * display_v_res * 2;
             break;
-        case LCD_COLOR_PIXEL_FORMAT_RGB888:
+        case BSP_DISPLAY_COLOR_FORMAT_24_888RGB:
             format      = PAX_BUF_24_888RGB;
             raw_fb_size = display_h_res * display_v_res * 3;
             break;
@@ -57,7 +57,7 @@ esp_err_t display_init(void) {
     }
 
     pax_buf_init(&pax_fb, raw_fb, display_h_res, display_v_res, format);
-    pax_buf_reversed(&pax_fb, display_data_endian == LCD_RGB_DATA_ENDIAN_BIG);
+    pax_buf_reversed(&pax_fb, display_data_endian == BSP_DISPLAY_ENDIAN_BIG);
 
     bsp_display_rotation_t display_rotation = bsp_display_get_default_rotation();
     pax_orientation_t      orientation      = PAX_O_UPRIGHT;

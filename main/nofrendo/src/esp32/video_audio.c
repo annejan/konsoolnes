@@ -217,8 +217,8 @@ viddriver_t ppaDriver = {
 bitmap_t* myBitmap;
 
 void osd_getvideoinfo(vidinfo_t* info) {
-    lcd_color_rgb_pixel_format_t color_fmt;
-    lcd_rgb_data_endian_t        display_data_endian;
+    bsp_display_color_format_t   color_fmt;
+    bsp_display_endianness_t     display_data_endian;
     esp_err_t                    res =
         bsp_display_get_parameters(&info->default_width, &info->default_height, &color_fmt, &display_data_endian);
     if (res != ESP_OK) {

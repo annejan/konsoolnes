@@ -293,6 +293,7 @@ int kbdReadInput() {
             }
             case INPUT_EVENT_TYPE_SCANCODE: {
                 keys_pressed[key_code & 0x7f] = (key_code & 0x80) ? false : true;
+                break;
             }
             case INPUT_EVENT_TYPE_ACTION: {
                 switch (event.args_action.type) {

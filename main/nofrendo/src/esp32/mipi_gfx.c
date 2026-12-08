@@ -48,8 +48,8 @@ static ppa_srm_oper_config_t active_config;
 bool                         mipi_initialized     = false;
 size_t                       display_h_res        = 0;
 size_t                       display_v_res        = 0;
-lcd_color_rgb_pixel_format_t display_color_format = LCD_COLOR_FMT_RGB565;
-lcd_rgb_data_endian_t        display_data_endian  = LCD_RGB_DATA_ENDIAN_BIG;
+bsp_display_color_format_t   display_color_format = BSP_DISPLAY_COLOR_FORMAT_16_565RGB;
+bsp_display_endianness_t     display_data_endian  = BSP_DISPLAY_ENDIAN_BIG;
 
 // Input event queue
 

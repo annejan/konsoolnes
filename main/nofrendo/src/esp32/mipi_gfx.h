@@ -16,7 +16,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "hal/lcd_types.h"
+#include "bsp/display.h"
 
 //*****************************************************************************
 //
@@ -41,7 +41,7 @@ void mipi_cls(void);
 void                                mipi_init();
 extern bool                         mipi_initialized;
 extern uint16_t*                    mipi_fb;
-extern lcd_color_rgb_pixel_format_t display_color_format;
+extern bsp_display_color_format_t display_color_format;
 extern size_t                       display_h_res;
 extern size_t                       display_v_res;
 

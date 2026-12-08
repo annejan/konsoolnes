@@ -26,6 +26,7 @@
 #include <log.h>
 #include <nes_apu.h>
 #include <noftypes.h>
+#include <stdlib.h>
 #include <string.h>
 #include "nes6502.h"
 

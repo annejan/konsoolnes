@@ -30,6 +30,7 @@
 #include <nes6502.h>
 #include <nes_rom.h>
 #include <noftypes.h>
+#include <stdlib.h>
 #include <string.h>
 #include "nes_ppu.h"
 

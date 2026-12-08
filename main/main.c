@@ -35,9 +35,6 @@ static QueueHandle_t input_event_queue = NULL;
 static wl_handle_t   wl_handle         = WL_INVALID_HANDLE;
 
 int app_main(void) {
-    // Start the GPIO interrupt service
-    gpio_install_isr_service(0);
-
     // Initialize the Non Volatile Storage service
     esp_err_t res = nvs_flash_init();
     if (res == ESP_ERR_NVS_NO_FREE_PAGES || res == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -47,10 +44,11 @@ int app_main(void) {
     ESP_ERROR_CHECK(res);
 
     // Initialize the Board Support Package
+    // The BSP also installs the GPIO interrupt service and sets up the audio codec and I2S
     const bsp_configuration_t bsp_configuration = {
         .display =
             {
-                .requested_color_format = LCD_COLOR_PIXEL_FORMAT_RGB565,
+                .requested_color_format = BSP_DISPLAY_COLOR_FORMAT_16_565RGB,
                 .num_fbs                = 1,
             },
     };

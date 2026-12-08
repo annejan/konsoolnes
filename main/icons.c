@@ -187,7 +187,8 @@ void unload_icons(void) {
         if (pax_buf_get_width(&icons[i]) == 0 || pax_buf_get_height(&icons[i]) == 0) {
             continue;  // Not loaded, skip
         }
-        uint8_t* buffer = pax_buf_get_pixels(&icons[i]);
+        // pax-gfx 2.2 returns a const pointer; the buffer is ours to free
+        uint8_t* buffer = (uint8_t*)pax_buf_get_pixels(&icons[i]);
         pax_buf_destroy(&icons[i]);
         free(buffer);
         memset(&icons[i], 0, sizeof(pax_buf_t));
