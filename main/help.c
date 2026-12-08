@@ -45,7 +45,7 @@ static void render(bool partial, bool icons) {
             {get_icon(ICON_F6), " Emulator menu"},
             {NULL, "       Left shift: A button"},
             {NULL, "       Z: B button"},
-            {NULL, ""},
+            {NULL, "Or a USB gamepad on USB-C"},
             {NULL, "D-Pad: Arrow keys"},
             {NULL, "/ and right shift for"},
             {NULL, "up + left and up + right"},
