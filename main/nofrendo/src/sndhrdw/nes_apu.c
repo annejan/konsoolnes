@@ -848,6 +848,14 @@ void apu_setparams(double base_freq, int sample_rate, int refresh_rate, int samp
     apu_reset();
 }
 
+void apu_setregion(double base_freq, int refresh_rate) {
+    apu.refresh_rate = refresh_rate;
+    apu.num_samples  = apu.sample_rate / refresh_rate;
+    apu.base_freq    = base_freq;
+    apu.cycle_rate   = (float)(apu.base_freq / apu.sample_rate);
+    apu_build_luts(apu.num_samples);
+}
+
 /* Initializes emulated sound hardware, creates waveforms/voices */
 apu_t* apu_create(double base_freq, int sample_rate, int refresh_rate, int sample_bits) {
     apu_t* temp_apu;

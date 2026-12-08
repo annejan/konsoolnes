@@ -34,6 +34,7 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "kbdcontroller.h"
+#include "settings.h"
 
 /* TODO: put system specific stuff in their own files... */
 #include <nes.h>
@@ -259,7 +260,15 @@ static void func_event_palette_set_shady(int code) {
 }
 
 static void func_event_joypad1_a(int code) {
-    input_event(&kb_input, code, INP_PAD_A);
+    if (getShowMenu()) {
+        // A in the pause screen switches between NTSC and PAL, and saves the choice for this ROM
+        if (INP_STATE_MAKE == code) {
+            nes_setregion(!nes_ispal());
+            settings_set_region(nes_getcontextptr()->rominfo->filename, nes_ispal());
+        }
+    } else {
+        input_event(&kb_input, code, INP_PAD_A);
+    }
 }
 
 static void func_event_joypad1_b(int code) {
