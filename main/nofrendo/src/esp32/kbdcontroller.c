@@ -14,6 +14,7 @@
 // limitations under the License.
 
 #include "kbdcontroller.h"
+#include "settings.h"
 #include "bsp/device.h"
 #include "bsp/input.h"
 #include "bsp/display.h"
@@ -36,6 +37,7 @@ static QueueHandle_t input_event_queue = NULL;
 
 // #define DELAY() asm("nop; nop; nop; nop;nop; nop; nop; nop;nop; nop; nop; nop;nop; nop; nop; nop;")
 
+// Loaded from NVS by kbdLoadSettings()
 static int  volume = 60;
 static int  bright = 100;
 // static int  bright;
@@ -158,25 +160,37 @@ int getBright() {
 int incBright() {
     if (bright < 100) bright+=5;
     printf("Brightness: %d\r\n", bright);
+    settings_set_int("bright", bright);
     return bright;
 }
 
 int decBright() {
     if (bright > 5) bright-=5;
     printf("Brightness: %d\r\n", bright);
+    settings_set_int("bright", bright);
     return bright;
 }
 
 int incVolume() {
     if (volume < 100) volume += 5;
     printf("Volume: %d\r\n", volume);
+    settings_set_int("volume", volume);
     return volume;
 }
 
 int decVolume() {
     if (volume > 0) volume -= 5;
     printf("Volume: %d\r\n", volume);
+    settings_set_int("volume", volume);
     return volume;
+}
+
+void kbdLoadSettings(void) {
+    volume = settings_get_int("volume", volume);
+    bright = settings_get_int("bright", bright);
+    // Keep values from another build within the range
+    if (volume < 0 || volume > 100) volume = 60;
+    if (bright < 5 || bright > 100) bright = 100;
 }
 
 int getVolume() {

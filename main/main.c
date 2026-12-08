@@ -19,6 +19,7 @@
 #include "hal/lcd_types.h"
 #include "help.h"
 #include "icons.h"
+#include "kbdcontroller.h"
 #include "menu_filebrowser.h"
 #include "message_dialog.h"
 #include "nvs_flash.h"
@@ -54,6 +55,10 @@ int app_main(void) {
     };
     esp_err_t bsp_init_result = bsp_device_initialize(&bsp_configuration);
     ESP_ERROR_CHECK(bsp_init_result);
+
+    // The volume and brightness from the last time
+    kbdLoadSettings();
+    bsp_display_set_backlight_brightness(getBright());
 
     // Initialize the display
     ESP_ERROR_CHECK(display_init());
